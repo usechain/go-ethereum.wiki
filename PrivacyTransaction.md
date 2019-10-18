@@ -1,4 +1,4 @@
-## 匿名隐私交易
+# 匿名隐私交易
 
 隐私交易是指用户向另一个地址转账，但是不直接指定谁是接收者的一种交易方式。使用隐私交易，其他人可以看到用户进行了一个交易事务，但是不能知道收件人是谁。隐私交易在usechain上通过协议内置预编译的智能合约实现。智能合约地址和abi为硬编码,并对外公开用于用户使用。usechain上的隐私交易需要两个步骤，首先发送方将ETH锁定在内置合约中，然后接受方从契约中赎回。
 ![隐私交易图例](https://s2.ax1x.com/2019/09/25/uZJ9PK.png)
@@ -18,12 +18,13 @@
 
 下文为隐私交易的详细步骤，预设交易场景为：account1往account2账户执行10ETH的匿名隐私转账交易。
 
-解锁账户
+## 发送方锁定资金
+- 解锁账户
 ```
 > personal.unlockAccount(eth.account[1],"passwd",0);
 > personal.unlockAccount(eth.account[2],"passwd",0);
 ```
-添加隐私交易合约abi和地址,合约地址0x0000000000000000000000000000000000000064为预编译合约地址,其内部实现了匿名隐私交易。
+- 添加隐私交易合约abi和地址,合约地址0x0000000000000000000000000000000000000064为预编译合约地址,其内部实现了匿名隐私交易。
 ```
 > abiDef = [{"constant":false,"type":"function","stateMutability":"nonpayable","inputs":[{"name":"OtaAddr","type":"string"},{"name":"Value","type":"uint256"}],"name":"buyCoinNote","outputs":[{"name":"OtaAddr","type":"string"},{"name":"Value","type":"uint256"}]},{"constant":false,"type":"function","inputs":[{"name":"RingSignedData","type":"string"},{"name":"Value","type":"uint256"}],"name":"refundCoin","outputs":[{"name":"RingSignedData","type":"string"},{"name":"Value","type":"uint256"}]},{"constant":false,"inputs":[],"name":"getCoins","outputs":[{"name":"Value","type":"uint256"}]}];
 > contractDef = eth.contract(abiDef);
@@ -35,26 +36,27 @@
 > eth.getBalance(eth.accounts[1])
 > eth.getBalance(eth.accounts[2])
 ```
-为account1生成一次性地址。
+- 为account1生成一次性地址。
 ```
 > var useAddr = eth.getUseAddress(eth.accounts[2]);
 > var otaAddr = eth.generateOneTimeAddress(useAddr);
 ```
-初始化调用隐私交易合约的data
+- 初始化调用隐私交易合约的data
 ```
 > txBuyData = coinContract.buyCoinNote.getData(otaAddr, 10000000000000000000);
 ```
-account1发送交易到隐私交易合约地址,合约执行时将ETH进行锁定。
+- account1发送交易到隐私交易合约地址,合约执行时将ETH进行锁定。
 ```
 > eth.sendTransaction({from:eth.accounts[1], to:coinContractAddr, value:10000000000000000000, data:txBuyData, gas: 1000000});
 ```
-查看account1的余额,转账金额已经被扣除锁定到了合约内。
+- 查看account1的余额,转账金额已经被扣除锁定到了合约内。
 ```
 > eth.getBalance(eth.accounts[1])
 ```
+## 接收方赎回资金
 接下来的步骤为account2赎回account1锁定的ETH。
 
-获取多个一次性地址用于环签名所需要的数据。
+- 获取多个一次性地址用于环签名所需要的数据。
 ```
 > var mixUseAddresses = eth.getOTAMixSet(otaAddr,2);
 注：如整个链第一次进行该金额的匿名交易,因为没有更多的该金额的一次性地址，会报以下错误：
@@ -67,24 +69,24 @@ Error: too more required ota number! balance:10000000000000000000, exist count:1
 	 mixSetWith0x.push(mixUseAddresses[i])
  }
 ```
-account2获取一次性地址的私钥用于环签名
+- account2获取一次性地址的私钥用于环签名
 ```
 > keyPairs = eth.computeOTAPPKeys(eth.accounts[2], otaAddr).split('+');
 > privateKey = keyPairs[0];
 ```
-生成环签名签名数据
+- 生成环签名签名数据
 ```
 > var ringSignData = eth.genRingSignData(eth.accounts[2], privateKey, mixSetWith0x.join("+"))
 ```
-构造赎回交易的data
+- 构造赎回交易的data
 ```
 > var txRefundData = coinContract.refundCoin.getData(ringSignData, 10000000000000000000)
 ```
-发送赎回交易到隐私交易合约地址
+- 发送赎回交易到隐私交易合约地址
 ```
 > eth.sendTransaction({from:eth.accounts[2], to:coinContractAddr, value:0, data:txRefundData, gas: 2000000});
 ```
-查询account1和account2的余额,验证交易是否正确
+- 查询account1和account2的余额,验证交易是否正确
 ```
 > eth.getBalance(eth.accounts[1])
 > eth.getBalance(eth.accounts[2])
