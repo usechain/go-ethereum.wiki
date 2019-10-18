@@ -57,6 +57,11 @@ account1发送交易到隐私交易合约地址,合约执行时将ETH进行锁�
 获取多个一次性地址用于环签名所需要的数据。
 ```
 > var mixUseAddresses = eth.getOTAMixSet(otaAddr,2);
+注：如整个链第一次进行该金额的匿名交易,因为没有更多的该金额的一次性地址，会报以下错误：
+
+Error: too more required ota number! balance:10000000000000000000, exist count:1
+
+则需要按照上文描述，再生成2个一次性地址锁定10ETH进行后续的匿名交易。之后再次进行该金额的匿名交易，就有进行环签名所需的数据了。当然后面生成的这两个一次性地址锁定的ETH，也可以赎回。
 > var mixSetWith0x = []
  for (i = 0; i < mixUseAddresses.length; i++){
 	 mixSetWith0x.push(mixUseAddresses[i])
